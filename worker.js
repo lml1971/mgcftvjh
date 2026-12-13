@@ -8,10 +8,10 @@
  * 配置：仅改下方【用户配置区】；也可用环境变量覆盖（见 resolveConfig）
  * ============================================================ */
 
-/* =====用户配置区 (按需修改)
+/* ===== 用户配置区 (按需修改) ========================================= */
 
 const SOURCE_URLS = [
-    { url: "https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/tv.m3u", format: "m3u" },
+    { url: "https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/tv.txt", format: "txt" },
     // { url: "https://example.com/live2.txt",  format: "txt" },
     // { url: "https://example.com/auto-detect" },
 ];
@@ -24,87 +24,96 @@ const SPAM_KEYWORDS = [
     // "广告", "加群", "公众号", "更新时间",
 ];
 
-/* ===== 常量 (一般不用改)
+/* ===== 常量 (一般不用改) ============================================= */
 
-Const CACHE_TTL_MS=10*60*1000；
-Const DEFAULT_PAGE_SIZE=20；
-Const MAX_RETURN_LIMIT=500；
-Const FALLBACK_LOGO_BASE="https://epg.112114.xyz/logo"；
-常数FETCH_TIMEOUT_MS=15*1000；
-Const KV_CACHE_KEY_PREFIX="all_channels_v3"；
-Const KV_TTL_SECONDS=600；
-常量PROMO_DEFAULT_GROUP="推流信息"；
-Const HTTP_SCHEMES=["http://"，"https://"]；
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_RETURN_LIMIT = 500;
+const FALLBACK_LOGO_BASE = "https://epg.112114.xyz/logo";
+const FETCH_TIMEOUT_MS = 15 * 1000;
+const KV_CACHE_KEY_PREFIX = "all_channels_v3";
+const KV_TTL_SECONDS = 600;
+const PROMO_DEFAULT_GROUP = "推流信息";
+const HTTP_SCHEMES = ["http://", "https://"];
 
-/*========配置解析:环境变量>硬编码========================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================
+/* ===== 配置解析：环境变量 > 硬编码 ==================================== */
 
-函数resolveconfig(env){
-让来源=SOURCE_URLS；
-如果(环境&&环境.source_URLS){
-尝试
-Const 已解析=JSON.解析(env.source_URLS)；
-如果 (数组.没有(已解析) && 已解析.长度 > 0) 源代码 = 已解析;
-}渔获物(e){
-            控制台.错误('[resolveConfig]SOURCE_URLS解析失败：${e.消息}`);
+function resolveConfig(env) {
+    let sources = SOURCE_URLS;
+    if (env && env.SOURCE_URLS) {
+        try {
+            const parsed = JSON.parse(env.SOURCE_URLS);
+            if (Array.isArray(parsed) && parsed.length > 0) sources = parsed;
+        } catch (e) {
+            console.error(`[resolveConfig] SOURCE_URLS 解析失败: ${e.message}`);
         }
     }
-常数enablePromo=！(env&&typeof env.enable_PROMO==="字符串"&&env.enable_PROMO.toLowerCase()==="假")；
-Const logoBase = (env && env.fallback_LOGO_BASE? 线(env.fallback_LOGO_BASE) : fallback_LOGO_BASE).取代(/\/+$/, ""); 没有一个字符串,只要一个字符串,一个字符串,一个字符串,一个字符串,一个字符串,一个字符串,一个字符串,一个字符串.
-Const probeDeadLinks=！！(env&&env.probe_DEAD_LINKS==="真")；
-    Const probeTimeoutMs  = parseInt((env && env.probe_TIMEOUT_MS)  || "5000", 10);
-    Const probeMaxUrls    = parseInt((env && env.probe_MAX_URLS)    || "30",   10);
-Const probeConcurrent=parseInt((env&&env.probe_CONCURRENCY)||"10"，10)；
-返回{源，enablePromo，logoBase，probeDeadLinks，probeTimeoutMs，probeMaxUrls，probeConcurrent}；
+    const enablePromo = !(env && typeof env.ENABLE_PROMO === "string" && env.ENABLE_PROMO.toLowerCase() === "false");
+    const logoBase = (env && env.FALLBACK_LOGO_BASE
+        ? String(env.FALLBACK_LOGO_BASE)
+        : FALLBACK_LOGO_BASE
+    ).replace(/\/+$/, "");
+    const probeDeadLinks = !!(env && env.PROBE_DEAD_LINKS === "true");
+    const probeTimeoutMs = parseInt((env && env.PROBE_TIMEOUT_MS) || "5000", 10);
+    const probeMaxUrls = parseInt((env && env.PROBE_MAX_URLS) || "30", 10);
+    const probeConcurrent = parseInt((env && env.PROBE_CONCURRENCY) || "10", 10);
+    return { sources, enablePromo, logoBase, probeDeadLinks, probeTimeoutMs, probeMaxUrls, probeConcurrent };
 }
 
-设置Hash的函数
-Const s=JSON.使字符串化((CFG.源代码)+"书籍"+CFG.logoBase+"书籍"+(CFG.enablePromo？1:0)+"书籍"+(CFG.probeDeadLinks？1:0)；
-设h=5381；
-对于(设i=0；i<s.长度；i++)h=((h<<5)+h+s.charCodeAt(我))>>>0；
-返回h.function toString(){[native code]}(在String中)
+/** 依据配置生成缓存键哈希（djb2），配置变化自动失效缓存 */
+function configHash(cfg) {
+    const s = JSON.stringify(
+        cfg.sources
+    ) + "|" + cfg.logoBase + "|" + (cfg.enablePromo ? 1 : 0) + "|" + (cfg.probeDeadLinks ? 1 : 0);
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
 }
 
-/* 工具函数 ========================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================
+/* ===== 工具函数 ====================================================== */
 
-函数isValidHttpUrl(str){
+function isValidHttpUrl(str) {
     if (!str || typeof str !== "string") return false;
-尝试{
-Const u=新URL()；
-return u.protocol==="http："||u.protocol==="https："；
-抓住一个
-返回false；
+    try {
+        const u = new URL(str);
+        return u.protocol === "http:" || u.protocol === "https:";
+    } catch {
+        return false;
     }
 }
 
-函数normalizeSource(src){
+function normalizeSource(src) {
     const url = typeof src === "string" ? src : (src && src.url) || "";
-传回{URL，格式：来源(&&S)。格式，跳过(_skip)：！isValidHttpUrl(url)}；
+    return { url, format: src && src.format, _skip: !isValidHttpUrl(url) };
 }
 
-函数isSpam(text){
-return！！text&&SPAM_KEYWORDS.some(kw=>text.includes(kw))；
+function isSpam(text) {
+    return !!text && SPAM_KEYWORDS.some(kw => text.includes(kw));
 }
 
-函数extractattr(线，键){
-Constre=新RegExp(键+'=(？："([^"]+)"|\'([^\']+)\'|([^，\\s][^，]*？)(？=，\\s*\\w+=|$))')；
-const m=line.match(re)；
+function extractAttr(line, key) {
+    const re = new RegExp(key + '=(?:"([^"]+)"|\'([^\']+)\'|([^,\\s][^,]*?)(?=,\\s*\\w+=|$))');
+    const m = line.match(re);
     return m ? (m[1] || m[2] || m[3] || "").trim() : "";
 }
 
-函数的使用
-返回字符串(s==null？""：s).替换(/"/g，"'").替换(/[\r\n]+/g，"").Trim()；
+function sanitizeAttr(s) {
+    return String(s == null ? "" : s).replace(/"/g, "'").replace(/[\r\n]+/g, "").trim();
 }
 
-函数sanitizeTxt{
-返回字符串(s==null？""：s).替换(/，/g，"，").替换(/[\r\n]+/g，"").Trim()；
+function sanitizeTxt(s) {
+    return String(s == null ? "" : s).replace(/,/g, "，").replace(/[\r\n]+/g, "").trim();
 }
 
-异步函数fetchWithTimeout(url，timeoutMs){
-常数控制器=新的AbortController()；
-Const timer=setTimeout(()=>controller.abort()，timeoutMs)；
-尝试
-返回等待取
-标题：{"User-Agent"："Mozilla/5.0(Windows NT10.0；Win64；x64)AppleWebKit/537.36"，"Accept"："*/*" },
+async function fetchWithTimeout(url, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(url, {
+            headers: {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                "Accept": "*/*",
+            },
             signal: controller.signal,
         });
     } finally {
@@ -114,53 +123,53 @@ Const timer=setTimeout(()=>controller.abort()，timeoutMs)；
 
 /* ===== 频道名规范化 ================================================== */
 
-Const _RES_SUFFIX_RE = /[\(（]\s*\d{2,4}\s*[ip]?\s*[\)）]|\bHD\b|\bUHD\b|\bFHD\b|\b4K\b|\b8K\b|高清|超清|标清|蓝光/gi;
-Const _WS_RE       = /\s+/g;
-Const _TAIL_SEP_RE = /[\s\-_－]+$/;
-Const _HEAD_SEP_RE = /^[\s\-_－]+/;
-Const _CCTV_NUM_RE = /^CCTV\s*[-_\s]?\s*(\d{1,2})/i;
-Const _CHC_RE      = /^CHC\s*[-－_]?\s*(.*)$/i;
-Const _CENTRAL_RE  = /^(CCTV|央视|CGTN|CETV|CHC|中国教育)/i;
+const _RES_SUFFIX_RE = /[\(（]\s*\d{2,4}\s*[ip]?\s*[\)）]|\bHD\b|\bUHD\b|\bFHD\b|\b4K\b|\b8K\b|高清|超清|标清|蓝光/gi;
+const _WS_RE = /\s+/g;
+const _TAIL_SEP_RE = /[\s\-_－]+$/;
+const _HEAD_SEP_RE = /^[\s\-_－]+/;
+const _CCTV_NUM_RE = /^CCTV\s*[-_\s]?\s*(\d{1,2})/i;
+const _CHC_RE = /^CHC\s*[-－_]?\s*(.*)$/i;
+const _CENTRAL_RE = /^(CCTV|央视|CGTN|CETV|CHC|中国教育)/i;
 
-Const _CCTV_MAIN_SUB = {
-    1:"综合", 2:"财经", 3:"综艺", 4:"中文国际", 5:"体育",
-    6:"电影", 7:"国防军事", 8:"电视剧", 9:"纪录", 10:"科教",
-    11:"戏曲", 12:"社会与法", 13:"新闻", 14:"少儿", 15:"音乐",
-    16:"奥林匹克", 17:"农业农村",
+const _CCTV_MAIN_SUB = {
+    1: "综合", 2: "财经", 3: "综艺", 4: "中文国际", 5: "体育",
+    6: "电影", 7: "国防军事", 8: "电视剧", 9: "纪录", 10: "科教",
+    11: "戏曲", 12: "社会与法", 13: "新闻", 14: "少儿", 15: "音乐",
+    16: "奥林匹克", 17: "农业农村",
 };
-Const _CCTV_PLUS_SUB = { 5:"体育赛事" };
+const _CCTV_PLUS_SUB = { 5: "体育赛事" };
 const _CCTV_SUB_ALIAS = {
-    "中文国际":"中文国际","中文":"中文国际","国际":"中文国际",
-    "综合":"综合","新闻":"新闻","体育":"体育","体育赛事":"体育赛事",
-    "电影":"电影","电影频道":"电影","电视剧":"电视剧","电视剧频道":"电视剧",
-    "纪录":"纪录","纪录频道":"纪录","科教":"科教","科学教育":"科教",
-    "戏曲":"戏曲","社会与法":"社会与法","少儿":"少儿","少儿频道":"少儿",
-    "音乐":"音乐","农业农村":"农业农村","农业":"农业农村",
-    "国防军事":"国防军事","军事":"国防军事","军事农业":"国防军事",
-    "奥林匹克":"奥林匹克","奥运":"奥林匹克","奥林匹克频道":"奥林匹克",
-    "欧洲":"中文国际","美洲":"中文国际",
+    "中文国际": "中文国际", "中文": "中文国际", "国际": "中文国际",
+    "综合": "综合", "新闻": "新闻", "体育": "体育", "体育赛事": "体育赛事",
+    "电影": "电影", "电影频道": "电影", "电视剧": "电视剧", "电视剧频道": "电视剧",
+    "纪录": "纪录", "纪录频道": "纪录", "科教": "科教", "科学教育": "科教",
+    "戏曲": "戏曲", "社会与法": "社会与法", "少儿": "少儿", "少儿频道": "少儿",
+    "音乐": "音乐", "农业农村": "农业农村", "农业": "农业农村",
+    "国防军事": "国防军事", "军事": "国防军事", "军事农业": "国防军事",
+    "奥林匹克": "奥林匹克", "奥运": "奥林匹克", "奥林匹克频道": "奥林匹克",
+    "欧洲": "中文国际", "美洲": "中文国际",
 };
 const _CCTV_EN2CN = {
-    "billiards":"央视台球","culture of quality":"文化精品","golf and tennis":"高尔夫网球",
-    "health":"卫生健康","nostalgia theater":"怀旧剧场","storm football":"风云足球",
-    "storm music":"风云音乐","storm theater":"风云剧场","the first theater":"第一剧场",
-    "weapon and technology":"兵器科技","womens fashion":"女性时尚","world geography":"世界地理",
+    "billiards": "央视台球", "culture of quality": "文化精品", "golf and tennis": "高尔夫网球",
+    "health": "卫生健康", "nostalgia theater": "怀旧剧场", "storm football": "风云足球",
+    "storm music": "风云音乐", "storm theater": "风云剧场", "the first theater": "第一剧场",
+    "weapon and technology": "兵器科技", "womens fashion": "女性时尚", "world geography": "世界地理",
 };
 const _CCTV_PAY_ALIAS = {
-    "台球":"央视台球","央视台球":"央视台球","卫生健康":"卫生健康","健康":"卫生健康",
-    "电视指南":"电视指南","指南":"电视指南","央视文化精品":"文化精品","文化精品":"文化精品",
-    "央视高网":"高尔夫网球","高网":"高尔夫网球","央视高尔夫":"高尔夫网球","高尔夫":"高尔夫网球",
+    "台球": "央视台球", "央视台球": "央视台球", "卫生健康": "卫生健康", "健康": "卫生健康",
+    "电视指南": "电视指南", "指南": "电视指南", "央视文化精品": "文化精品", "文化精品": "文化精品",
+    "央视高网": "高尔夫网球", "高网": "高尔夫网球", "央视高尔夫": "高尔夫网球", "高尔夫": "高尔夫网球",
 };
 const _CGTN_ZH = {
-    "法语":"法语","法文":"法语","french":"法语",
-    "西班牙语":"西班牙语","西语":"西班牙语","spanish":"西班牙语",
-    "阿拉伯语":"阿拉伯语","阿语":"阿拉伯语","arabic":"阿拉伯语",
-    "俄语":"俄语","russian":"俄语",
-    "纪录":"纪录","记录":"纪录","外语纪录":"纪录","documentary":"纪录","纪录频道":"纪录",
-    "新闻":"新闻","news":"新闻",
-    "财经":"财经","全球财经":"财经","global biz":"财经","global business":"财经",
+    "法语": "法语", "法文": "法语", "french": "法语",
+    "西班牙语": "西班牙语", "西语": "西班牙语", "spanish": "西班牙语",
+    "阿拉伯语": "阿拉伯语", "阿语": "阿拉伯语", "arabic": "阿拉伯语",
+    "俄语": "俄语", "russian": "俄语",
+    "纪录": "纪录", "记录": "纪录", "外语纪录": "纪录", "documentary": "纪录", "纪录频道": "纪录",
+    "新闻": "新闻", "news": "新闻",
+    "财经": "财经", "全球财经": "财经", "global biz": "财经", "global business": "财经",
 };
-const _CHC_CANON = [["动作","CHC-动作电影"],["家庭","CHC-家庭影院"],["影迷","CHC-影迷电影"]];
+const _CHC_CANON = [["动作", "CHC-动作电影"], ["家庭", "CHC-家庭影院"], ["影迷", "CHC-影迷电影"]];
 
 function stripClarity(name) {
     let n = (name || "").replace(_RES_SUFFIX_RE, "");
@@ -269,41 +278,47 @@ function isCentralChannel(name) {
 }
 
 const _GROUP_MERGE_RULES = [
-    ["港澳台","香港频道"],["港台","香港频道"],
-    ["央视","央视频道"],["卫视","卫视频道"],["地方","地方频道"],
-    ["香港","香港频道"],["台湾","台湾频道"],["澳门","澳门频道"],
+    ["港澳台", "香港频道"], ["港台", "香港频道"],
+    ["央视", "央视频道"], ["卫视", "卫视频道"], ["地方", "地方频道"],
+    ["香港", "香港频道"], ["台湾", "台湾频道"], ["澳门", "澳门频道"],
 ];
+
+const _NON_MERGE_GROUPS = new Set(["", "茂哥TV", "其他", "其他频道", "未分组"]);
 
 function mergeGroupName(group) {
     const g = (group || "").trim();
-    if (!g || g === "茂哥TV" || g === "其他" || g === "其他频道" || g === "未分组") return g;
+    if (_NON_MERGE_GROUPS.has(g)) return g;
     for (const [kw, target] of _GROUP_MERGE_RULES) {
         if (g.includes(kw)) return target;
     }
     return g;
 }
 
-const _HK_KEYWORDS = ["TVB","翡翠台","J2","Pearl","明珠台","VIU TV","Now TV","香港卫视","HKC","RHK","凤凰香港","凤凰中文","凤凰资讯","凤凰","HKS","香港"];
-const _TW_KEYWORDS = ["台视","中视","华视","民视","公共电视","PTS","三立","TVBS","东森","中天","年代","八大","霹雳","客家电视","原住民电视台","台湾"];
-const _RECLASSIFY_RULES = [
-    [["卫视"],"卫视频道"],
-    [["北京","上海","广东","湖南","浙江","江苏","深圳","四川","湖北","辽宁","山东","河南","河北","福建","安徽","江西","黑龙江","吉林","云南","贵州","重庆","陕西","甘肃","广西","新疆","内蒙古","西藏","宁夏","青海","海南","天津","山西","地方","省台","市台","都市"],"地方频道"],
-    [["体育","NBA","足球","篮球","网球","高尔夫","搏击","赛车"],"体育频道"],
-    [["电影","影视","CINEMA","MOVIE"],"电影频道"],
-    [["新闻","资讯"],"新闻频道"],
-    [["少儿","卡通","动漫","动画","亲子","BABY","儿童"],"少儿频道"],
-    [["纪录","DOC"],"纪实频道"],
-    [["财经"],"财经频道"],
-    [["音乐","MUSIC"],"音乐频道"],
-    [["戏曲","京剧"],"戏曲频道"],
-    [["教育"],"教育频道"],
-    [["法治","社会"],"社会与法频道"],
-    [["旅游","美食","生活","健康"],"生活频道"],
-];
+const _HK_KEYWORDS = ["TVB", "翡翠台", "J2", "Pearl", "明珠台", "VIU TV", "Now TV", "香港卫视", "HKC", "RHK", "凤凰香港", "凤凰中文", "凤凰资讯", "凤凰", "HKS", "香港"];
+const _TW_KEYWORDS = ["台视", "中视", "华视", "民视", "公共电视", "PTS", "三立", "TVBS", "东森", "中天", "年代", "八大", "霹雳", "客家电视", "原住民电视台", "台湾"];
 
-function _nameHas(name, keywords) {
-    const low = (name || "").toLowerCase();
-    return keywords.some(kw => low.includes(kw.toLowerCase()));
+/* 预编译归类规则：关键词统一转小写，避免每次调用重复 toLowerCase */
+const _RECLASSIFY_RULES = [
+    [["卫视"], "卫视频道"],
+    [["北京", "上海", "广东", "湖南", "浙江", "江苏", "深圳", "四川", "湖北", "辽宁", "山东", "河南", "河北", "福建", "安徽", "江西", "黑龙江", "吉林", "云南", "贵州", "重庆", "陕西", "甘肃", "广西", "新疆", "内蒙古", "西藏", "宁夏", "青海", "海南", "天津", "山西", "地方", "省台", "市台", "都市"], "地方频道"],
+    [["体育", "NBA", "足球", "篮球", "网球", "高尔夫", "搏击", "赛车"], "体育频道"],
+    [["电影", "影视", "CINEMA", "MOVIE"], "电影频道"],
+    [["新闻", "资讯"], "新闻频道"],
+    [["少儿", "卡通", "动漫", "动画", "亲子", "BABY", "儿童"], "少儿频道"],
+    [["纪录", "DOC"], "纪实频道"],
+    [["财经"], "财经频道"],
+    [["音乐", "MUSIC"], "音乐频道"],
+    [["戏曲", "京剧"], "戏曲频道"],
+    [["教育"], "教育频道"],
+    [["法治", "社会"], "社会与法频道"],
+    [["旅游", "美食", "生活", "健康"], "生活频道"],
+].map(([kws, target]) => ({ kws: kws.map(k => k.toLowerCase()), target }));
+
+const _HK_KEYWORDS_LOWER = _HK_KEYWORDS.map(k => k.toLowerCase());
+const _TW_KEYWORDS_LOWER = _TW_KEYWORDS.map(k => k.toLowerCase());
+
+function _nameHasLower(lowName, keywordsLower) {
+    return keywordsLower.some(kw => lowName.includes(kw));
 }
 
 function classifyChannel(name, currentGroup) {
@@ -312,18 +327,18 @@ function classifyChannel(name, currentGroup) {
 
     const lowNm = nm.toLowerCase();
     const lowNoTvbs = lowNm.replace("tvbs", "");
-    const hasTw = _TW_KEYWORDS.some(kw => lowNm.includes(kw.toLowerCase()));
-    const hasHk = _HK_KEYWORDS.some(kw => lowNoTvbs.includes(kw.toLowerCase()));
+    const hasTw = _nameHasLower(lowNm, _TW_KEYWORDS_LOWER);
+    const hasHk = _nameHasLower(lowNoTvbs, _HK_KEYWORDS_LOWER);
 
     if (hasTw && !hasHk) return "台湾频道";
     if (hasHk && !hasTw) return "香港频道";
     if (hasHk && hasTw) return nm.includes("台湾") ? "台湾频道" : "香港频道";
-    if (_nameHas(nm, ["澳门"])) return "澳门频道";
+    if (lowNm.includes("澳门")) return "澳门频道";
 
     const g = (currentGroup || "").trim();
     if (g === "其他频道" || g === "其他" || g === "未分组") {
-        for (const [keywords, target] of _RECLASSIFY_RULES) {
-            if (_nameHas(nm, keywords)) return target;
+        for (const { kws, target } of _RECLASSIFY_RULES) {
+            if (_nameHasLower(lowNm, kws)) return target;
         }
     }
     return null;
@@ -352,8 +367,15 @@ function groupTier(name) {
     return 99;
 }
 
-function orderedGroupNames(allNames, promoGroups) {
-    return allNames.filter(g => !promoGroups.has(g)).sort((a, b) => groupTier(a) - groupTier(b));
+/**
+ * 计算统一分组顺序：推流分组置顶，其余按 groupTier 升序。
+ * 抽取为公共函数，供 home / m3u / txt 复用，避免逻辑分散不一致。
+ */
+function buildGroupOrder(groupNames, promoGroups) {
+    const rest = groupNames
+        .filter(g => !promoGroups.has(g))
+        .sort((a, b) => groupTier(a) - groupTier(b));
+    return [...promoGroups, ...rest];
 }
 
 const _CCTV_SORT_RE = /CCTV[- ]?(\d+)/;
@@ -365,7 +387,8 @@ function channelSortKey(name) {
 }
 
 function sortChannelsInGroup(channels) {
-    return channels.sort((a, b) => {
+    // 复制后排序，避免原地 sort 污染调用方数组
+    return channels.slice().sort((a, b) => {
         const ka = channelSortKey(a.title), kb = channelSortKey(b.title);
         for (let i = 0; i < ka.length; i++) {
             if (ka[i] !== kb[i]) return ka[i] < kb[i] ? -1 : 1;
@@ -429,7 +452,11 @@ function parseTXT(text, logoBase) {
 }
 
 function parseSource(text, formatHint, logoBase) {
-    const isM3U = formatHint === "m3u" ? true : formatHint === "txt" ? false : text.includes('#EXTM3U') || text.includes('#EXTINF');
+    const isM3U = formatHint === "m3u"
+        ? true
+        : formatHint === "txt"
+            ? false
+            : text.includes('#EXTM3U') || text.includes('#EXTINF');
     return isM3U ? parseM3U(text, logoBase) : parseTXT(text, logoBase);
 }
 
@@ -437,7 +464,7 @@ function parseSource(text, formatHint, logoBase) {
 
 async function probeUrls(urlList, timeoutMs, maxConcurrent) {
     const results = new Map();
-    const queue = urlList.slice();
+    let cursor = 0;
 
     async function probeOne(url) {
         const start = Date.now();
@@ -457,10 +484,15 @@ async function probeUrls(urlList, timeoutMs, maxConcurrent) {
         }
     }
 
-    const worker = async () => { while (queue.length > 0) { const u = queue.shift(); if (u) await probeOne(u); } };
-    const workers = [];
-    for (let i = 0; i < Math.min(maxConcurrent, urlList.length); i++) workers.push(worker());
-    await Promise.all(workers);
+    // 用游标替代 Array.shift()，避免 O(n²) 出队开销
+    const worker = async () => {
+        while (cursor < urlList.length) {
+            const u = urlList[cursor++];
+            if (u) await probeOne(u);
+        }
+    };
+    const workerCount = Math.min(maxConcurrent, urlList.length);
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
     return results;
 }
 
@@ -501,11 +533,11 @@ async function loadAll(env, ctx) {
     const promos = (cfg.enablePromo ? PROMO_LIST : []).map(p => ({ ...p, group: p.group || PROMO_DEFAULT_GROUP }));
     const cacheKey = `${KV_CACHE_KEY_PREFIX}_${configHash(cfg)}`;
 
-    // 1. KV 缓存
+    // 1. KV 缓存（命中且未过期直接返回；过期/异常则回源）
     if (env && env.KV) {
         try {
             const cached = await env.KV.get(cacheKey, { type: "json" });
-            if (cached && cached.expireAt > Date.now()) {
+            if (cached && Array.isArray(cached.channels) && cached.expireAt > Date.now()) {
                 console.log(`[loadAll] KV HIT, ${cached.channels.length} channels`);
                 return { channels: cached.channels, promos };
             }
@@ -554,19 +586,28 @@ async function loadAll(env, ctx) {
     if (cfg.probeDeadLinks && channels.length > 0) {
         const allUrls = [];
         for (const ch of channels) {
-            allUrls.push(...ch.urls);
+            for (const u of ch.urls) {
+                allUrls.push(u);
+                if (allUrls.length >= cfg.probeMaxUrls) break;
+            }
             if (allUrls.length >= cfg.probeMaxUrls) break;
         }
-        const toProbe = allUrls.slice(0, cfg.probeMaxUrls).filter(u => HTTP_SCHEMES.some(s => u.startsWith(s)));
+        const toProbe = allUrls.filter(u => HTTP_SCHEMES.some(s => u.startsWith(s)));
         if (toProbe.length > 0) {
             console.log(`[loadAll] Probing ${toProbe.length} URLs...`);
             const probeResults = await probeUrls(toProbe, cfg.probeTimeoutMs, cfg.probeConcurrent);
 
             const before = channels.length;
             channels = channels.filter(ch => {
-                ch.urls = ch.urls.filter(u => { const info = probeResults.get(u); return !info || info.alive; });
+                ch.urls = ch.urls.filter(u => {
+                    const info = probeResults.get(u);
+                    // 未被探测到的 URL（超出探测上限）予以保留
+                    return !info || info.alive;
+                });
                 if (ch.urls.length === 0) return false;
-                ch.urls.sort((a, b) => (probeResults.get(a)?.responseTime ?? 999999) - (probeResults.get(b)?.responseTime ?? 999999));
+                ch.urls.sort((a, b) =>
+                    (probeResults.get(a)?.responseTime ?? 999999) - (probeResults.get(b)?.responseTime ?? 999999)
+                );
                 ch.url = ch.urls[0];
                 return true;
             });
@@ -574,14 +615,14 @@ async function loadAll(env, ctx) {
         }
     }
 
-    // 5. 组内排序（CCTV按编号升序，其余按名称）
+    // 5. 组内排序（CCTV按编号升序，其余按名称）+ 分组排序
     const groupMap = new Map();
     for (const ch of channels) {
         if (!groupMap.has(ch.group)) groupMap.set(ch.group, []);
         groupMap.get(ch.group).push(ch);
     }
     const promoGroups = new Set(promos.map(p => p.group || PROMO_DEFAULT_GROUP));
-    const groupOrder = [...Array.from(promoGroups), ...orderedGroupNames(Array.from(groupMap.keys()), promoGroups)];
+    const groupOrder = buildGroupOrder(Array.from(groupMap.keys()), promoGroups);
 
     const sorted = [];
     for (const g of groupOrder) {
@@ -590,11 +631,15 @@ async function loadAll(env, ctx) {
     }
     channels = sorted;
 
-    // 6. 异步写回 KV
+    // 6. 异步写回 KV（不阻塞响应；无 ctx 时退化为同步等待）
     const writeKV = async () => {
         if (!env || !env.KV) return;
         try {
-            await env.KV.put(cacheKey, JSON.stringify({ channels, expireAt: Date.now() + CACHE_TTL_MS }), { expirationTtl: KV_TTL_SECONDS });
+            await env.KV.put(
+                cacheKey,
+                JSON.stringify({ channels, expireAt: Date.now() + CACHE_TTL_MS }),
+                { expirationTtl: KV_TTL_SECONDS }
+            );
             console.log(`[loadAll] KV written, ${channels.length} channels`);
         } catch (e) {
             console.error(`[loadAll] KV write error: ${e.message}`);
@@ -624,11 +669,19 @@ function channelToVod(ch, idx) {
     };
 }
 
-function buildHomeResponse(channels, promos) {
+function groupChannels(channels) {
     const groupMap = new Map();
-    channels.forEach((ch, i) => { if (!groupMap.has(ch.group)) groupMap.set(ch.group, []); groupMap.get(ch.group).push({ ch, i }); });
+    channels.forEach((ch, i) => {
+        if (!groupMap.has(ch.group)) groupMap.set(ch.group, []);
+        groupMap.get(ch.group).push({ ch, i });
+    });
+    return groupMap;
+}
+
+function buildHomeResponse(channels, promos) {
+    const groupMap = groupChannels(channels);
     const promoGroups = new Set(promos.map(p => p.group || PROMO_DEFAULT_GROUP));
-    const groupNames = [...Array.from(promoGroups), ...orderedGroupNames(Array.from(groupMap.keys()), promoGroups)];
+    const groupNames = buildGroupOrder(Array.from(groupMap.keys()), promoGroups);
     const class_list = groupNames.map(g => ({ type_id: g, type_name: g }));
     const list = buildPromoVods(promos);
     for (const g of groupNames) {
@@ -648,7 +701,10 @@ function buildCategoryResponse(channels, promos, typeId, page, pageSize) {
     const totalPage = Math.max(1, Math.ceil(total / pageSize));
     const safePage = Math.min(Math.max(1, page), totalPage);
     const start = (safePage - 1) * pageSize;
-    return { code: 1, msg: "success", page: safePage, pagecount: totalPage, limit: pageSize, total, list: list.slice(start, start + pageSize) };
+    return {
+        code: 1, msg: "success", page: safePage, pagecount: totalPage,
+        limit: pageSize, total, list: list.slice(start, start + pageSize),
+    };
 }
 
 function buildDetailResponse(channels, promos, ids) {
@@ -660,10 +716,9 @@ function buildDetailResponse(channels, promos, ids) {
 }
 
 function buildM3U(channels, promos) {
-    const groupMap = new Map();
-    for (const ch of channels) { if (!groupMap.has(ch.group)) groupMap.set(ch.group, []); groupMap.get(ch.group).push(ch); }
+    const groupMap = groupChannels(channels);
     const promoGroups = new Set(promos.map(p => p.group || PROMO_DEFAULT_GROUP));
-    const groupOrder = [...Array.from(promoGroups), ...orderedGroupNames(Array.from(groupMap.keys()), promoGroups)];
+    const groupOrder = buildGroupOrder(Array.from(groupMap.keys()), promoGroups);
     const lines = ['#EXTM3U'];
     for (const p of promos) {
         lines.push(`#EXTINF:-1 tvg-logo="${sanitizeAttr(p.pic)}" group-title="${sanitizeAttr(p.group || PROMO_DEFAULT_GROUP)}",${sanitizeAttr(p.title)}`);
@@ -671,7 +726,7 @@ function buildM3U(channels, promos) {
     }
     for (const g of groupOrder) {
         if (promoGroups.has(g)) continue;
-        for (const ch of (groupMap.get(g) || [])) {
+        for (const { ch } of (groupMap.get(g) || [])) {
             // ★ 同一频道的多个不同 URL 全部保留，每个 URL 输出一组 #EXTINF + URL
             const urls = (ch.urls && ch.urls.length > 0) ? ch.urls : [ch.url];
             for (const u of urls) {
@@ -696,7 +751,7 @@ function buildTXT(channels, promos) {
         }
     }
     const promoGroups = new Set(promos.map(p => p.group || PROMO_DEFAULT_GROUP));
-    const groupOrder = [...Array.from(promoGroups), ...orderedGroupNames(Array.from(groupMap.keys()), promoGroups)];
+    const groupOrder = buildGroupOrder(Array.from(groupMap.keys()), promoGroups);
     const out = [];
     for (const group of groupOrder) {
         const items = groupMap.get(group) || [];
@@ -726,7 +781,9 @@ function jsonResponse(obj, status = 200) {
 export default {
     async fetch(request, env, ctx) {
         if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-        if (request.method !== "GET" && request.method !== "POST") return jsonResponse({ code: 0, msg: "Method Not Allowed" }, 405);
+        if (request.method !== "GET" && request.method !== "POST") {
+            return jsonResponse({ code: 0, msg: "Method Not Allowed" }, 405);
+        }
 
         const url = new URL(request.url);
         const path = url.pathname;
@@ -742,7 +799,7 @@ export default {
             }
             if (path === '/txt' || path === '/live.txt') {
                 return new Response(buildTXT(channels, promos), {
-                    headers: { ...corsHeaders, "Content-Type": "text/plain; charset=utf-8" },
+                    headers: { ...corsHeaders, "Content-Type": "text/plain; charset utf-8" },
                 });
             }
 
