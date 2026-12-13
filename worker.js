@@ -9,25 +9,19 @@
  * ============================================================ */
 
 /* =====用户配置区 (按需修改)
-Const source_URLS=[
-{时间: "https://ysp.lml1971.ccwu.cc/txt", 格式: "txt}
-{时间："https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/tv.txt"，格式："文"}，
+
+const SOURCE_URLS = [
+    // { url: "https://example.com/live1.m3u", format: "m3u" },
+    // { url: "https://example.com/live2.txt",  format: "txt" },
+    // { url: "https://example.com/auto-detect" },
 ];
 
-Const promo_LIST=[
-{标题："新婚铺床"，时间："https://wj.lmlcyp.ccwu.cc/raw/mp4/%E6%96%B0%E5%A9%9A%E5%A9%9A%E6%88%BF%E9%93%BA%E5%BA%8A"，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组："茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
-{标题："婚礼1"，时间："https://wj.lmlcyp.ccwu.cc/raw/mp4/09.29%E6%B0%B4%E6%99%B6%E5%A9%9A%E7%A4%BC%E6%88%90%E7%89%87.mp4"，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组："茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
-{标题："婚礼2"，时间："https://wj.lmlcyp.ccwu.cc/raw/mp4/09.29%E6%B0%B4%E6%99%B6%E5%A9%9A%E7%A4%BC%E5%B0%8F%E7%89%87.mp4"，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组："茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
-{标题："幸福家"，时间："https://wj.lmlcyp.ccwu.cc/raw/mp4/1.mp4"，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组："茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
-{标题："老李卡通"，时间："https://wj.lmlcyp.ccwu.cc/raw/mp4/2.mp4"，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组："茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
-{title："我们一家"，URL：“https://wj.lmlcyp.ccwu.cc/raw/mp4/3.mp4”，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组：""茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
-{title："25年前"，URL：“https://wj.lmlcyp.ccwu.cc/raw/mp4/VDO_0012.mp4”，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组：""茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
+const PROMO_LIST = [
+    // { title: "宣传片", url: "https://...mp4", pic: "https://...jpg", group: "我的推流", from: "线路A", remarks: "置顶引流" },
 ];
 
-常量spam_KEYWORDS=[
-"注意事项", "加群", "小草口令", "轮播视频", "关注Q群", "交流群", "防失联",
-"防丢关注"，"网址"，"更多软件"，"广告位"，"微信公众号"，"最新资源"，
-"获取资源"，"备用地址"，"防丢地址"，"更新时间"，"关于"，
+const SPAM_KEYWORDS = [
+    // "广告", "加群", "公众号", "更新时间",
 ];
 
 /* ===== 常量 (一般不用改)
