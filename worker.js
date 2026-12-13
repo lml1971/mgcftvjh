@@ -8,114 +8,109 @@
  * 配置：仅改下方【用户配置区】；也可用环境变量覆盖（见 resolveConfig）
  * ============================================================ */
 
-/* ===== 用户配置区（按需修改）========================================== */
-
-const SOURCE_URLS = [
-    { url: "https://ysp.lml1971.ccwu.cc/txt", format: "txt" },
-    { url: "https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/tv1.txt", format: "txt" },
-    { url: "https://raw.githubusercontent.com/best-fan/iptv-sources/refs/heads/main/cn_all.m3u8", format: "m3u" },
-    { url: "https://live.hacks.tools/tv/ipv4/categories/央视频道.m3u", format: "m3u" },
-    { url: "https://live.hacks.tools/tv/ipv4/categories/卫视频道.m3u", format: "m3u" },
-    { url: "https://live.hacks.tools/tv/ipv4/categories/纪录频道.m3u", format: "m3u" },
+/* =====用户配置区 (按需修改)
+Const source_URLS=[
+{时间: "https://ysp.lml1971.ccwu.cc/txt", 格式: "txt}
+{时间："https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/tv.txt"，格式："文"}，
 ];
 
-const PROMO_LIST = [
-    { title: "新婚铺床",   url: "https://wj.lmlcyp.ccwu.cc/raw/mp4/%E6%96%B0%E5%A9%9A%E5%A9%9A%E6%88%BF%E9%93%BA%E5%BA%8A",         pic: "https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0", group: "茂哥TV", from: "线路A", remarks: "置顶引流" },
-    { title: "婚礼1",   url: "https://wj.lmlcyp.ccwu.cc/raw/mp4/09.29%E6%B0%B4%E6%99%B6%E5%A9%9A%E7%A4%BC%E6%88%90%E7%89%87.mp4",         pic: "https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0", group: "茂哥TV", from: "线路A", remarks: "置顶引流" },
-    { title: "婚礼2",  url: "https://wj.lmlcyp.ccwu.cc/raw/mp4/09.29%E6%B0%B4%E6%99%B6%E5%A9%9A%E7%A4%BC%E5%B0%8F%E7%89%87.mp4",         pic: "https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0", group: "茂哥TV", from: "线路A", remarks: "置顶引流" },
-    { title: "幸福家",   url: "https://wj.lmlcyp.ccwu.cc/raw/mp4/1.mp4",         pic: "https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0", group: "茂哥TV", from: "线路A", remarks: "置顶引流" },
-    { title: "老李卡通",  url: "https://wj.lmlcyp.ccwu.cc/raw/mp4/2.mp4",         pic: "https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0", group: "茂哥TV", from: "线路A", remarks: "置顶引流" },
-    { title: "我们一家",  url: "https://wj.lmlcyp.ccwu.cc/raw/mp4/3.mp4",         pic: "https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0", group: "茂哥TV", from: "线路A", remarks: "置顶引流" },
-    { title: "25年前",    url: "https://wj.lmlcyp.ccwu.cc/raw/mp4/VDO_0012.mp4",  pic: "https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0", group: "茂哥TV", from: "线路A", remarks: "置顶引流" },
+Const promo_LIST=[
+{标题："新婚铺床"，时间："https://wj.lmlcyp.ccwu.cc/raw/mp4/%E6%96%B0%E5%A9%9A%E5%A9%9A%E6%88%BF%E9%93%BA%E5%BA%8A"，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组："茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
+{标题："婚礼1"，时间："https://wj.lmlcyp.ccwu.cc/raw/mp4/09.29%E6%B0%B4%E6%99%B6%E5%A9%9A%E7%A4%BC%E6%88%90%E7%89%87.mp4"，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组："茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
+{标题："婚礼2"，时间："https://wj.lmlcyp.ccwu.cc/raw/mp4/09.29%E6%B0%B4%E6%99%B6%E5%A9%9A%E7%A4%BC%E5%B0%8F%E7%89%87.mp4"，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组："茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
+{标题："幸福家"，时间："https://wj.lmlcyp.ccwu.cc/raw/mp4/1.mp4"，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组："茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
+{标题："老李卡通"，时间："https://wj.lmlcyp.ccwu.cc/raw/mp4/2.mp4"，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组："茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
+{title："我们一家"，URL：“https://wj.lmlcyp.ccwu.cc/raw/mp4/3.mp4”，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组：""茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
+{title："25年前"，URL：“https://wj.lmlcyp.ccwu.cc/raw/mp4/VDO_0012.mp4”，pic:"https://ts1.tc.mm.bing.net/th/id/R-C.44a8fce5f82322ff6047579c70ba87a5?rik=GtFY9WEgT3mvmg&riu=http%3a%2f%2f5b0988e595225.cdn.sohucs.com%2fq_70%2cc_zoom%2cw_640%2fimages%2f20170819%2f31955e56cdbc478e8a9d53b54d92cbf0.jpeg&ehk=kYySxDkRdxi37EML22nDcDWX8ypoyqXbPt6ziempjDg%3d&risl=&pid=ImgRaw&r=0",组：""茂哥电视""，发件人：""线路a"，备注："置顶引流"}，
 ];
 
-const SPAM_KEYWORDS = [
-    "注意事项", "加群", "小草口令", "轮播视频", "关注Q群", "交流群", "防失联",
-    "防丢关注", "网址", "更多软件", "广告位", "微信公众号", "最新资源",
-    "获取资源", "备用地址", "防丢地址", "更新时间", "关于",
+常量spam_KEYWORDS=[
+"注意事项", "加群", "小草口令", "轮播视频", "关注Q群", "交流群", "防失联",
+"防丢关注"，"网址"，"更多软件"，"广告位"，"微信公众号"，"最新资源"，
+"获取资源"，"备用地址"，"防丢地址"，"更新时间"，"关于"，
 ];
 
-/* ===== 常量（一般不用改）============================================== */
+/* ===== 常量 (一般不用改)
 
-const CACHE_TTL_MS        = 10 * 60 * 1000;
-const DEFAULT_PAGE_SIZE   = 20;
-const MAX_RETURN_LIMIT    = 500;
-const FALLBACK_LOGO_BASE  = "https://epg.112114.xyz/logo";
-const FETCH_TIMEOUT_MS    = 15 * 1000;
-const KV_CACHE_KEY_PREFIX = "all_channels_v3";
-const KV_TTL_SECONDS      = 600;
-const PROMO_DEFAULT_GROUP = "推流信息";
-const HTTP_SCHEMES        = ["http://", "https://"];
+Const CACHE_TTL_MS=10*60*1000；
+Const DEFAULT_PAGE_SIZE=20；
+Const MAX_RETURN_LIMIT=500；
+Const FALLBACK_LOGO_BASE="https://epg.112114.xyz/logo"；
+常数FETCH_TIMEOUT_MS=15*1000；
+Const KV_CACHE_KEY_PREFIX="all_channels_v3"；
+Const KV_TTL_SECONDS=600；
+常量PROMO_DEFAULT_GROUP="推流信息"；
+Const HTTP_SCHEMES=["http://"，"https://"]；
 
-/* ===== 配置解析：环境变量 > 硬编码 ==================================== */
+/*========配置解析:环境变量>硬编码========================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================
 
-function resolveConfig(env) {
-    let sources = SOURCE_URLS;
-    if (env && env.SOURCE_URLS) {
-        try {
-            const parsed = JSON.parse(env.SOURCE_URLS);
-            if (Array.isArray(parsed) && parsed.length > 0) sources = parsed;
-        } catch (e) {
-            console.error(`[resolveConfig] SOURCE_URLS 解析失败: ${e.message}`);
+函数resolveconfig(env){
+让来源=SOURCE_URLS；
+如果(环境&&环境.source_URLS){
+尝试
+Const 已解析=JSON.解析(env.source_URLS)；
+如果 (数组.没有(已解析) && 已解析.长度 > 0) 源代码 = 已解析;
+}渔获物(e){
+            控制台.错误('[resolveConfig]SOURCE_URLS解析失败：${e.消息}`);
         }
     }
-    const enablePromo = !(env && typeof env.ENABLE_PROMO === "string" && env.ENABLE_PROMO.toLowerCase() === "false");
-    const logoBase = (env && env.FALLBACK_LOGO_BASE ? String(env.FALLBACK_LOGO_BASE) : FALLBACK_LOGO_BASE).replace(/\/+$/, "");
-    const probeDeadLinks = !!(env && env.PROBE_DEAD_LINKS === "true");
-    const probeTimeoutMs  = parseInt((env && env.PROBE_TIMEOUT_MS)  || "5000", 10);
-    const probeMaxUrls    = parseInt((env && env.PROBE_MAX_URLS)    || "30",   10);
-    const probeConcurrent = parseInt((env && env.PROBE_CONCURRENCY) || "10",   10);
-    return { sources, enablePromo, logoBase, probeDeadLinks, probeTimeoutMs, probeMaxUrls, probeConcurrent };
+常数enablePromo=！(env&&typeof env.enable_PROMO==="字符串"&&env.enable_PROMO.toLowerCase()==="假")；
+Const logoBase = (env && env.fallback_LOGO_BASE? 线(env.fallback_LOGO_BASE) : fallback_LOGO_BASE).取代(/\/+$/, ""); 没有一个字符串,只要一个字符串,一个字符串,一个字符串,一个字符串,一个字符串,一个字符串,一个字符串,一个字符串.
+Const probeDeadLinks=！！(env&&env.probe_DEAD_LINKS==="真")；
+    Const probeTimeoutMs  = parseInt((env && env.probe_TIMEOUT_MS)  || "5000", 10);
+    Const probeMaxUrls    = parseInt((env && env.probe_MAX_URLS)    || "30",   10);
+Const probeConcurrent=parseInt((env&&env.probe_CONCURRENCY)||"10"，10)；
+返回{源，enablePromo，logoBase，probeDeadLinks，probeTimeoutMs，probeMaxUrls，probeConcurrent}；
 }
 
-function configHash(cfg) {
-    const s = JSON.stringify(cfg.sources) + "|" + cfg.logoBase + "|" + (cfg.enablePromo ? 1 : 0) + "|" + (cfg.probeDeadLinks ? 1 : 0);
-    let h = 5381;
-    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
-    return h.toString(36);
+设置Hash的函数
+Const s=JSON.使字符串化((CFG.源代码)+"书籍"+CFG.logoBase+"书籍"+(CFG.enablePromo？1:0)+"书籍"+(CFG.probeDeadLinks？1:0)；
+设h=5381；
+对于(设i=0；i<s.长度；i++)h=((h<<5)+h+s.charCodeAt(我))>>>0；
+返回h.function toString(){[native code]}(在String中)
 }
 
-/* ===== 工具函数 ======================================================= */
+/* 工具函数 ========================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================================
 
-function isValidHttpUrl(str) {
+函数isValidHttpUrl(str){
     if (!str || typeof str !== "string") return false;
-    try {
-        const u = new URL(str);
-        return u.protocol === "http:" || u.protocol === "https:";
-    } catch {
-        return false;
+尝试{
+Const u=新URL()；
+return u.protocol==="http："||u.protocol==="https："；
+抓住一个
+返回false；
     }
 }
 
-function normalizeSource(src) {
+函数normalizeSource(src){
     const url = typeof src === "string" ? src : (src && src.url) || "";
-    return { url, format: src && src.format, _skip: !isValidHttpUrl(url) };
+传回{URL，格式：来源(&&S)。格式，跳过(_skip)：！isValidHttpUrl(url)}；
 }
 
-function isSpam(text) {
-    return !!text && SPAM_KEYWORDS.some(kw => text.includes(kw));
+函数isSpam(text){
+return！！text&&SPAM_KEYWORDS.some(kw=>text.includes(kw))；
 }
 
-function extractAttr(line, key) {
-    const re = new RegExp(key + '=(?:"([^"]+)"|\'([^\']+)\'|([^,\\s][^,]*?)(?=,\\s*\\w+=|$))');
-    const m = line.match(re);
+函数extractattr(线，键){
+Constre=新RegExp(键+'=(？："([^"]+)"|\'([^\']+)\'|([^，\\s][^，]*？)(？=，\\s*\\w+=|$))')；
+const m=line.match(re)；
     return m ? (m[1] || m[2] || m[3] || "").trim() : "";
 }
 
-function sanitizeAttr(s) {
-    return String(s == null ? "" : s).replace(/"/g, "'").replace(/[\r\n]+/g, " ").trim();
+函数的使用
+返回字符串(s==null？""：s).替换(/"/g，"'").替换(/[\r\n]+/g，"").Trim()；
 }
 
-function sanitizeTxt(s) {
-    return String(s == null ? "" : s).replace(/,/g, "，").replace(/[\r\n]+/g, " ").trim();
+函数sanitizeTxt{
+返回字符串(s==null？""：s).替换(/，/g，"，").替换(/[\r\n]+/g，"").Trim()；
 }
 
-async function fetchWithTimeout(url, timeoutMs) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-        return await fetch(url, {
-            headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept": "*/*" },
+异步函数fetchWithTimeout(url，timeoutMs){
+常数控制器=新的AbortController()；
+Const timer=setTimeout(()=>controller.abort()，timeoutMs)；
+尝试
+返回等待取
+标题：{"User-Agent"："Mozilla/5.0(Windows NT10.0；Win64；x64)AppleWebKit/537.36"，"Accept"："*/*" },
             signal: controller.signal,
         });
     } finally {
@@ -125,21 +120,21 @@ async function fetchWithTimeout(url, timeoutMs) {
 
 /* ===== 频道名规范化 ================================================== */
 
-const _RES_SUFFIX_RE = /[\(（]\s*\d{2,4}\s*[ip]?\s*[\)）]|\bHD\b|\bUHD\b|\bFHD\b|\b4K\b|\b8K\b|高清|超清|标清|蓝光/gi;
-const _WS_RE       = /\s+/g;
-const _TAIL_SEP_RE = /[\s\-_－]+$/;
-const _HEAD_SEP_RE = /^[\s\-_－]+/;
-const _CCTV_NUM_RE = /^CCTV\s*[-_\s]?\s*(\d{1,2})/i;
-const _CHC_RE      = /^CHC\s*[-－_]?\s*(.*)$/i;
-const _CENTRAL_RE  = /^(CCTV|央视|CGTN|CETV|CHC|中国教育)/i;
+Const _RES_SUFFIX_RE = /[\(（]\s*\d{2,4}\s*[ip]?\s*[\)）]|\bHD\b|\bUHD\b|\bFHD\b|\b4K\b|\b8K\b|高清|超清|标清|蓝光/gi;
+Const _WS_RE       = /\s+/g;
+Const _TAIL_SEP_RE = /[\s\-_－]+$/;
+Const _HEAD_SEP_RE = /^[\s\-_－]+/;
+Const _CCTV_NUM_RE = /^CCTV\s*[-_\s]?\s*(\d{1,2})/i;
+Const _CHC_RE      = /^CHC\s*[-－_]?\s*(.*)$/i;
+Const _CENTRAL_RE  = /^(CCTV|央视|CGTN|CETV|CHC|中国教育)/i;
 
-const _CCTV_MAIN_SUB = {
+Const _CCTV_MAIN_SUB = {
     1:"综合", 2:"财经", 3:"综艺", 4:"中文国际", 5:"体育",
     6:"电影", 7:"国防军事", 8:"电视剧", 9:"纪录", 10:"科教",
     11:"戏曲", 12:"社会与法", 13:"新闻", 14:"少儿", 15:"音乐",
     16:"奥林匹克", 17:"农业农村",
 };
-const _CCTV_PLUS_SUB = { 5:"体育赛事" };
+Const _CCTV_PLUS_SUB = { 5:"体育赛事" };
 const _CCTV_SUB_ALIAS = {
     "中文国际":"中文国际","中文":"中文国际","国际":"中文国际",
     "综合":"综合","新闻":"新闻","体育":"体育","体育赛事":"体育赛事",
