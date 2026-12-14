@@ -42,9 +42,9 @@ const DEFAULT_PAGE_SIZE   = 20;
 const MAX_RETURN_LIMIT    = 500;
 const FALLBACK_LOGO_BASE  = "https://epg.112114.xyz/logo";
 const FETCH_TIMEOUT_MS    = 15 * 1000;
-const KV_CACHE_KEY_PREFIX = "all_channels_v3";
+const KV_CACHE_KEY_PREFIX = "all_channels_v4";
 const KV_TTL_SECONDS      = 600;
-const PROMO_DEFAULT_GROUP = "推流信息";
+const PROMO_DEFAULT_GROUP = "茂哥TV";  // 置顶引流分组名（不参与任何归类/合并）
 const HTTP_SCHEMES        = ["http://", "https://"];
 
 /* ===== 配置解析：环境变量 > 硬编码 ==================================== */
@@ -274,67 +274,125 @@ function canonicalName(name) {
 }
 
 /* ===== 频道分类与分组合并 ============================================= */
+/*
+ * 分组优先级（从高到低）：
+ *   1) 置顶引流：PROMO_LIST 注入项 + 上游名为「茂哥TV」的分组 → 钉死在 PROMO_DEFAULT_GROUP，
+ *      不参与任何关键词归类、合并且永远排第一。
+ *   2) 轮播类独立成组：电影轮播 / 剧集轮播 / 影视解说 三个组各自独立，
+ *      既不被并进「电影频道」，也不会被 classifyChannel 改写掉。
+ *   3) 常规合并且：央视/卫视/地方/香港/台湾/澳门 等上游零散组名收敛到统一组名。
+ *   4) 兜底归类：上游给的是「其他/未分组/空」时，按频道名关键词重新归类。
+ */
 
 function isCentralChannel(name) {
     return _CENTRAL_RE.test(name || "");
 }
 
+/* 置顶引流判定：PROMO_LIST 项 或 上游直接给的「茂哥TV」组 */
+function isPromoGroup(group) {
+    const g = (group || "").trim();
+    return g === PROMO_DEFAULT_GROUP || g === "推流信息";
+}
+
+/* 轮播类：保持独立分组，key 用小写，值为输出用的标准组名 */
+const _STANDALONE_GROUPS = new Map([
+    ["电影轮播", "电影轮播"],
+    ["剧集轮播", "剧集轮播"],
+    ["影视解说", "影视解说"],
+    ["轮播", "电影轮播"],
+]);
+
 const _GROUP_MERGE_RULES = [
-    ["港澳台","香港频道"],["港台","香港频道"],
-    ["央视","央视频道"],["卫视","卫视频道"],["地方","地方频道"],
-    ["香港","香港频道"],["台湾","台湾频道"],["澳门","澳门频道"],
+    ["港澳台", "香港频道"], ["港台", "香港频道"],
+    ["央视", "央视频道"], ["卫视", "卫视频道"], ["地方", "地方频道"],
+    ["香港", "香港频道"], ["台湾", "台湾频道"], ["澳门", "澳门频道"],
+    ["电影频道", "电影频道"], ["电影", "电影频道"],
+    ["体育频道", "体育频道"], ["体育", "体育频道"],
 ];
+
+/* 这些上游组名不做关键词合并，交给 classifyChannel 按频道名重新归类 */
+const _NON_MERGE_GROUPS = new Set(["", "其他", "其他频道", "未分组", "默认频道"]);
+
+/* 裸台标/缩写 → 央视频道（原版只认 CCTV-数字，裸 "CCTV" 会漏） */
+const _CENTRAL_GROUP_RE = /^(CCTV|CGTN|CETV|CHC|中国教育)([\s-]*\d+.*)?$/i;
 
 function mergeGroupName(group) {
     const g = (group || "").trim();
-    if (!g || g === "茂哥TV" || g === "其他" || g === "其他频道" || g === "未分组") return g;
+    if (_NON_MERGE_GROUPS.has(g)) return g;
+    // 轮播类优先：必须先于 _GROUP_MERGE_RULES，否则「电影轮播」会被并进「电影频道」
+    const hit = _STANDALONE_GROUPS.get(g) || _STANDALONE_GROUPS.get(g.toLowerCase());
+    if (hit) return hit;
+    // 澳门要先于「卫视」判断，否则「澳门卫视」会被并进卫视频道
+    if (g.includes("澳门")) return "澳门频道";
+    if (g.includes("台湾")) return "台湾频道";
+    if (_CENTRAL_GROUP_RE.test(g)) return "央视频道";
     for (const [kw, target] of _GROUP_MERGE_RULES) {
         if (g.includes(kw)) return target;
     }
     return g;
 }
 
-const _HK_KEYWORDS = ["TVB","翡翠台","J2","Pearl","明珠台","VIU TV","Now TV","香港卫视","HKC","RHK","凤凰香港","凤凰中文","凤凰资讯","凤凰","HKS","香港"];
-const _TW_KEYWORDS = ["台视","中视","华视","民视","公共电视","PTS","三立","TVBS","东森","中天","年代","八大","霹雳","客家电视","原住民电视台","台湾"];
-const _RECLASSIFY_RULES = [
-    [["卫视"],"卫视频道"],
-    [["北京","上海","广东","湖南","浙江","江苏","深圳","四川","湖北","辽宁","山东","河南","河北","福建","安徽","江西","黑龙江","吉林","云南","贵州","重庆","陕西","甘肃","广西","新疆","内蒙古","西藏","宁夏","青海","海南","天津","山西","地方","省台","市台","都市"],"地方频道"],
-    [["体育","NBA","足球","篮球","网球","高尔夫","搏击","赛车"],"体育频道"],
-    [["电影","影视","CINEMA","MOVIE"],"电影频道"],
-    [["新闻","资讯"],"新闻频道"],
-    [["少儿","卡通","动漫","动画","亲子","BABY","儿童"],"少儿频道"],
-    [["纪录","DOC"],"纪实频道"],
-    [["财经"],"财经频道"],
-    [["音乐","MUSIC"],"音乐频道"],
-    [["戏曲","京剧"],"戏曲频道"],
-    [["教育"],"教育频道"],
-    [["法治","社会"],"社会与法频道"],
-    [["旅游","美食","生活","健康"],"生活频道"],
-];
+const _HK_KEYWORDS = ["TVB", "翡翠台", "J2", "Pearl", "明珠台", "VIU TV", "Now TV", "香港卫视", "HKC", "RHK", "凤凰香港", "凤凰中文", "凤凰资讯", "凤凰", "HKS", "香港"];
+const _TW_KEYWORDS = ["台视", "中视", "华视", "民视", "公共电视", "PTS", "三立", "TVBS", "东森", "中天", "年代", "八大", "霹雳", "客家电视", "原住民电视台", "台湾"];
 
-function _nameHas(name, keywords) {
-    const low = (name || "").toLowerCase();
-    return keywords.some(kw => low.includes(kw.toLowerCase()));
+/* 预编译归类规则：关键词统一转小写，避免每次调用重复 toLowerCase */
+const _RECLASSIFY_RULES = [
+    [["卫视"], "卫视频道"],
+    [["北京", "上海", "广东", "湖南", "浙江", "江苏", "深圳", "四川", "湖北", "辽宁", "山东", "河南", "河北", "福建", "安徽", "江西", "黑龙江", "吉林", "云南", "贵州", "重庆", "陕西", "甘肃", "广西", "新疆", "内蒙古", "西藏", "宁夏", "青海", "海南", "天津", "山西", "地方", "省台", "市台", "都市"], "地方频道"],
+    [["体育", "NBA", "足球", "篮球", "网球", "高尔夫", "搏击", "赛车", "全场回放", "赛事回放", "集锦"], "体育频道"],
+    // 轮播/解说必须整词命中：裸「轮播」「解说」会误吸体育赛事回放（如「…全场回放（解说：XXX）」），
+    // 因此这里只留复合词，泛匹配交给 _STANDALONE_GROUPS 的组名精确判定
+    [["影视解说"], "影视解说"],
+    [["剧集轮播"], "剧集轮播"],
+    [["电影轮播"], "电影轮播"],
+    [["电影", "影视", "CINEMA", "MOVIE"], "电影频道"],
+    [["新闻", "资讯"], "新闻频道"],
+    [["少儿", "卡通", "动漫", "动画", "亲子", "BABY", "儿童"], "少儿频道"],
+    [["纪录", "DOC"], "纪实频道"],
+    [["财经"], "财经频道"],
+    [["音乐", "MUSIC"], "音乐频道"],
+    [["戏曲", "京剧"], "戏曲频道"],
+    [["教育"], "教育频道"],
+    [["法治", "社会"], "社会与法频道"],
+    [["旅游", "美食", "生活", "健康"], "生活频道"],
+].map(([kws, target]) => ({ kws: kws.map(k => k.toLowerCase()), target }));
+
+const _HK_KEYWORDS_LOWER = _HK_KEYWORDS.map(k => k.toLowerCase());
+const _TW_KEYWORDS_LOWER = _TW_KEYWORDS.map(k => k.toLowerCase());
+
+function _nameHasLower(lowName, keywordsLower) {
+    return keywordsLower.some(kw => lowName.includes(kw));
 }
 
 function classifyChannel(name, currentGroup) {
     const nm = name || "";
-    if (isCentralChannel(nm)) return "央视频道";
+    // 置顶引流通道优先级最高：一旦判定，任何关键词都不再生效
+    if (isPromoGroup(currentGroup)) return null;
 
     const lowNm = nm.toLowerCase();
+    // 轮播/解说必须最先判：否则「JG影视解说」「电影轮播」会被体育/电影频道抢走
+    for (const { kws, target } of _RECLASSIFY_RULES) {
+        if ((target === "影视解说" || target === "剧集轮播" || target === "电影轮播")
+            && _nameHasLower(lowNm, kws)) return target;
+    }
+    // 体育赛事回放要先于「电影/影视」判，避免「…全场回放（解说：XX）」落进影视解说
+    if (_nameHasLower(lowNm, _RECLASSIFY_RULES.find(r => r.target === "体育频道").kws)) return "体育频道";
+
+    if (isCentralChannel(nm)) return "央视频道";
+
     const lowNoTvbs = lowNm.replace("tvbs", "");
-    const hasTw = _TW_KEYWORDS.some(kw => lowNm.includes(kw.toLowerCase()));
-    const hasHk = _HK_KEYWORDS.some(kw => lowNoTvbs.includes(kw.toLowerCase()));
+    const hasTw = _nameHasLower(lowNm, _TW_KEYWORDS_LOWER);
+    const hasHk = _nameHasLower(lowNoTvbs, _HK_KEYWORDS_LOWER);
 
     if (hasTw && !hasHk) return "台湾频道";
     if (hasHk && !hasTw) return "香港频道";
     if (hasHk && hasTw) return nm.includes("台湾") ? "台湾频道" : "香港频道";
-    if (_nameHas(nm, ["澳门"])) return "澳门频道";
+    if (lowNm.includes("澳门")) return "澳门频道";
 
     const g = (currentGroup || "").trim();
-    if (g === "其他频道" || g === "其他" || g === "未分组") {
-        for (const [keywords, target] of _RECLASSIFY_RULES) {
-            if (_nameHas(nm, keywords)) return target;
+    if (g === "其他频道" || g === "其他" || g === "未分组" || g === "默认频道" || g === "") {
+        for (const { kws, target } of _RECLASSIFY_RULES) {
+            if (_nameHasLower(lowNm, kws)) return target;
         }
     }
     return null;
@@ -350,6 +408,9 @@ function groupTier(name) {
     if (/香港/.test(n)) return 4;
     if (/台湾|澳门/.test(n)) return 5;
     if (/体育/.test(n)) return 6;
+    if (/^影视解说$/.test(n)) return 6.5;
+    if (/^剧集轮播$/.test(n)) return 6.6;
+    if (/^电影轮播$/.test(n)) return 6.7;
     if (/电影|影视|轮播/.test(n)) return 7;
     if (/新闻|new|资讯/.test(n)) return 8;
     if (/少儿|卡通|动漫|儿童/.test(n)) return 9;
@@ -364,7 +425,12 @@ function groupTier(name) {
 }
 
 function orderedGroupNames(allNames, promoGroups) {
-    return allNames.filter(g => !promoGroups.has(g)).sort((a, b) => groupTier(a) - groupTier(b));
+    // 置顶引流组（茂哥TV）永远第一，且不参与 groupTier 排序
+    const promo = allNames.filter(g => promoGroups.has(g));
+    const rest = allNames
+        .filter(g => !promoGroups.has(g))
+        .sort((a, b) => groupTier(a) - groupTier(b));
+    return [...promo, ...rest];
 }
 
 const _CCTV_SORT_RE = /CCTV[- ]?(\d+)/;
@@ -509,7 +575,8 @@ async function fetchOneSource(srcConfig, logoBase) {
  */
 async function loadAll(env, ctx) {
     const cfg = resolveConfig(env);
-    const promos = (cfg.enablePromo ? PROMO_LIST : []).map(p => ({ ...p, group: p.group || PROMO_DEFAULT_GROUP }));
+    // 推流项一律归入置顶组，忽略 PROMO_LIST 里写的 group，保证「茂哥TV」置顶且不参与分组
+    const promos = (cfg.enablePromo ? PROMO_LIST : []).map(p => ({ ...p, group: PROMO_DEFAULT_GROUP }));
     const cacheKey = `${KV_CACHE_KEY_PREFIX}_${configHash(cfg)}`;
 
     // 1. KV 缓存
@@ -540,8 +607,10 @@ async function loadAll(env, ctx) {
     for (const r of results) {
         for (const ch of r.channels) {
             const canonTitle = canonicalName(ch.title);
-            const classified = classifyChannel(canonTitle, ch.group);
-            const group = classified !== null ? classified : mergeGroupName(ch.group);
+            // 置顶引流组（茂哥TV）直接锁定，不做归类也不做合并
+            const group = isPromoGroup(ch.group)
+                ? PROMO_DEFAULT_GROUP
+                : (classifyChannel(canonTitle, ch.group) ?? mergeGroupName(ch.group));
             const key = `${group}|${canonTitle}`;
 
             const urls = (ch.urls && ch.urls.length > 0) ? ch.urls : [ch.url];
