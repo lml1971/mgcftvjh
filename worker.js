@@ -11,7 +11,7 @@
 /* ===== 用户配置区 (按需修改) ========================================= */
 
 const SOURCE_URLS = [
-    { url: "https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/tv.txt", format: "txt" },
+    { url: "https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/tv.m3u", format: "m3u" },
     // { url: "https://example.com/live2.txt",  format: "txt" },
     // { url: "https://example.com/auto-detect" },
 ];
