@@ -425,10 +425,11 @@ function groupTier(name) {
 }
 
 function orderedGroupNames(allNames, promoGroups) {
-    // 置顶引流组（茂哥TV）永远第一，且不参与 groupTier 排序
-    const promo = allNames.filter(g => promoGroups.has(g));
+    // 上游直接带来的茂哥TV也必须置顶，即使PROMO_LIST为空。
+    const isPinned = g => promoGroups.has(g) || g === PROMO_DEFAULT_GROUP;
+    const promo = allNames.filter(isPinned);
     const rest = allNames
-        .filter(g => !promoGroups.has(g))
+        .filter(g => !isPinned(g))
         .sort((a, b) => groupTier(a) - groupTier(b));
     return [...promo, ...rest];
 }
@@ -697,7 +698,12 @@ function buildPromoVods(promos) {
 }
 
 function channelToVod(ch, idx) {
-    const playUrl = ch.urls && ch.urls.length > 1 ? `${ch.title}$${ch.urls.join('#')}` : `${ch.title}$${ch.url}`;
+    const urls = ch.urls && ch.urls.length > 0 ? ch.urls : [ch.url];
+    // 苹果CMS/TVBox多线路的每一段都必须是「名称$URL」。
+    // 旧写法 title$url1#url2 会让后续线路缺少名称分隔符，软件无法识别备用源。
+    const playUrl = urls.map((u, i) =>
+        `${urls.length > 1 ? `线路${i + 1}` : ch.title}$${u}`
+    ).join('#');
     return {
         vod_id: `ch_${idx}`, vod_name: ch.title, vod_pic: ch.logo, vod_remarks: "直播",
         vod_play_from: ch.group, vod_play_url: playUrl, type_name: ch.group,

@@ -427,10 +427,12 @@ function groupTier(name) {
  * 抽取为公共函数，供 home / m3u / txt 复用，避免逻辑分散不一致。
  */
 function buildGroupOrder(groupNames, promoGroups) {
-    // 置顶引流组（茂哥TV）永远第一，且不参与 groupTier 排序
-    const promo = groupNames.filter(g => promoGroups.has(g));
+    // 茂哥TV可能只来自上游（PROMO_LIST为空），也必须永远第一。
+    // 这里只控制顺序；是否跳过由调用方按 promoGroups 决定，避免误删上游条目。
+    const isPinned = g => promoGroups.has(g) || g === PROMO_DEFAULT_GROUP;
+    const promo = groupNames.filter(isPinned);
     const rest = groupNames
-        .filter(g => !promoGroups.has(g))
+        .filter(g => !isPinned(g))
         .sort((a, b) => groupTier(a) - groupTier(b));
     return [...promo, ...rest];
 }
@@ -665,9 +667,13 @@ async function loadAll(env, ctx) {
                     return !info || info.alive;
                 });
                 if (ch.urls.length === 0) return false;
-                ch.urls.sort((a, b) =>
-                    (probeResults.get(a)?.responseTime ?? 999999) - (probeResults.get(b)?.responseTime ?? 999999)
-                );
+                // 只有该频道全部线路都实测过才按速度重排；部分/未测频道
+                // 保留上游CI的测速顺序，避免999999兜底值把线路随机打乱。
+                if (ch.urls.length > 1 && ch.urls.every(u => probeResults.has(u))) {
+                    ch.urls.sort((a, b) =>
+                        (probeResults.get(a)?.responseTime ?? 999999) - (probeResults.get(b)?.responseTime ?? 999999)
+                    );
+                }
                 ch.url = ch.urls[0];
                 return true;
             });
@@ -722,7 +728,12 @@ function buildPromoVods(promos) {
 }
 
 function channelToVod(ch, idx) {
-    const playUrl = ch.urls && ch.urls.length > 1 ? `${ch.title}$${ch.urls.join('#')}` : `${ch.title}$${ch.url}`;
+    const urls = ch.urls && ch.urls.length > 0 ? ch.urls : [ch.url];
+    // 苹果CMS/TVBox多线路的每一段都必须是「名称$URL」。
+    // 旧写法 title$url1#url2 会让后续线路缺少名称分隔符，软件无法识别备用源。
+    const playUrl = urls.map((u, i) =>
+        `${urls.length > 1 ? `线路${i + 1}` : ch.title}$${u}`
+    ).join('#');
     return {
         vod_id: `ch_${idx}`, vod_name: ch.title, vod_pic: ch.logo, vod_remarks: "直播",
         vod_play_from: ch.group, vod_play_url: playUrl, type_name: ch.group,
