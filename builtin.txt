@@ -1,4 +1,4 @@
-# 内置接口配置（部署位置：mgcftvjh 仓库根目录 builtin.txt）
+# 内置接口配置（部署位置：mgcftvjh 仓库根目录 builtin.txt）live=直播源；live_script=直播脚本；vod=点播源；vod_script=点播脚本。
 # 修改后 App 下次启动自动生效，无需升级版本；某一项留空则沿用代码内置常量。
 live=https://gh-proxy.com/https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/tv.txt
 vod=https://lml1971.ccwu.cc/
