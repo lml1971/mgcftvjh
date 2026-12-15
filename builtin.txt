@@ -32,6 +32,8 @@
 #
 #   当前启用的直播源（可继续往下追加更多 live= 行）：
 live=茂哥直播|https://gh-proxy.com/https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/tv.txt
+live=虎牙直播|https://gh-proxy.com/https://raw.githubusercontent.com/mursor1985/LIVE/refs/heads/main/huyayqk.m3u
+live=斗鱼直播|https://gh-proxy.com/https://raw.githubusercontent.com/mursor1985/LIVE/refs/heads/main/douyuyqk.m3u
 #
 # ----------------------------------------------------------------------------
 # 二、内置点播源 vod —— 聚合订阅地址，支持仓库源
