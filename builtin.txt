@@ -54,18 +54,18 @@ live=茂哥直播|https://gh-proxy.com/https://raw.githubusercontent.com/lml1971
 #     vod=https://example.com/tvbox.json         ← 普通 TVBox 订阅
 #
 #   当前启用的点播源：
-vod=https://lml1971.ccwu.cc/
+vod=茂哥聚合|https://lml1971.ccwu.cc/
 #
 # ----------------------------------------------------------------------------
 # 三、内置直播脚本 live_script —— JS / PY 脚本（单条）
 # ----------------------------------------------------------------------------
 #   格式：live_script=脚本地址
 #     · 用于通过脚本动态解析直播频道；留空则不使用内置直播脚本。
-live_script=https://ysp.999.team/ysp-live-latest.py
+live_script=央视频|https://ysp.999.team/ysp-live-latest.py
 #
 # ----------------------------------------------------------------------------
 # 四、内置点播脚本 vod_script —— JS / PY 脚本（单条）
 # ----------------------------------------------------------------------------
 #   格式：vod_script=脚本地址
 #     · 用于通过脚本扩展点播能力；留空则不使用内置点播脚本。
-vod_script=https://gh-proxy.com/https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/dsxv1.0.3.py
+vod_script=大师兄|https://gh-proxy.com/https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/dsxv1.0.3.py
