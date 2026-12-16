@@ -2,7 +2,7 @@
 
 # 📡 Cloudflare Worker · 直播源聚合 / 引流注入
 
-跑在 Cloudflare Workers 上的直播源聚合服务：多源抓取 · KV 缓存 · 沿用上游分组并自动排序 · 推流置顶，兼容 M3U / TXT 输出与类苹果 CMS 的 JSON API。
+跑在 Cloudflare Workers 上的直播源聚合服务：多源抓取 · KV 缓存 · 分组沿用上游并按相似度合并 · 严格测速筛选 · 推流置顶 · M3U 带台标与节目单，兼容 M3U / TXT 输出与类苹果 CMS 的 JSON API。
 
 <br/>
 
@@ -49,17 +49,17 @@
 
 | 特性 | 说明 |
 |------|------|
-| 🔀 多源聚合 | 并发抓取多个远程源（`.m3u` / `.txt`，可自动识别），单源失败不阻塞 |
+| 🔀 多源聚合 | 并发抓取多个远程源（`.m3u` / `.txt`，可自动识别），单源失败不阻塞，全部失败回退上一版缓存 |
 | ⚡ KV 缓存 | 绑定 Cloudflare KV 后缓存 10 分钟，未绑定则每次直接抓取（自动降级） |
-| 📝 频道名规范化 | CCTV-1~17 裸号自动补官方副名（CCTV-1→CCTV-1 综合），CGTN/CETV/CHC 统一写法，剥离 HD/4K/(1080p) 等冗余标签 |
-| 🗂️ 分组合并 | 央视/卫视/地方/香港/台湾/澳门 按关键词合并到统一分组名，**不出现「其他频道」**（按名称重新归类到体育/电影/新闻等） |
-| 🔄 URL 去重 | 同一 URL 跨源只保留一条（不管频道名是否相同） |
-| 🔍 死链探测 | 可选开启：并发 HTTP 探测剔除无法访问的 URL（`PROBE_DEAD_LINKS=true`） |
-| ⚡ 择优排序 | 保留上游 CI 的同频道测速顺序；可选 Worker 补充探测，仅当某频道全部线路都实测后才重排 |
-| 📢 推流置顶 | `PROMO_LIST` 节目固定排在最前（可用环境变量一键关闭） |
+| 🗂️ 分组沿用上游 | **不内置任何关键词分组规则**，组名与组序都按上游输出；多源聚合时按组名相似度（通用后缀归一 + Dice 系数）合并同类组，置顶组不参与合并 |
+| 📝 节目名统一 | CCTV 裸号补官方副名（CCTV-1→CCTV-1 综合），CGTN/CETV/CHC 统一写法，剥离 HD/(1080p)/装饰符/备用源前缀，保留 4K、8K 独立频道 |
+| 🧹 同源去重 | 同一 URL 全局去重；同一上游的同一节目只保留最优一条，跨源保留各源最佳线路 |
+| ⚡ 严格测速 | 首包耗时 + HTML 错误页校验；实测死链、超慢线路剔除并按耗时升序排列；测速结果写 KV 缓存并轮转补测 |
+| 📢 置顶 | `PROMO_LIST` 推流组与上游「茂哥TV」组固定最前，且豁免测速剔除 |
+| 📺 台标与节目单 | M3U 头部带 `url-tvg` / `x-tvg-url`，每条带 `tvg-id`、`tvg-logo`、`tvg-name` |
 | 🧹 垃圾过滤 | `SPAM_KEYWORDS` 黑名单过滤广告 / 加群 / 公告类频道 |
 | 📦 多格式输出 | M3U / TXT / JSON（类苹果 CMS：首页 / 分类 / 详情），全开放 CORS |
-| 🔧 环境变量覆盖 | `SOURCE_URLS` / `ENABLE_PROMO` / `FALLBACK_LOGO_BASE` / `PROBE_DEAD_LINKS` 等可在 Dashboard 动态覆盖 |
+| 🔧 环境变量覆盖 | `SOURCE_URLS` / `ENABLE_PROMO` / `EPG_URL` / `PROBE_*` 等可在 Dashboard 动态覆盖 |
 
 ### 路由一览
 
@@ -94,7 +94,7 @@ const SOURCE_URLS = [
     { url: "https://example.com/live2.txt",  format: "txt" },
 ];
 
-// 推流节目（置顶；group 相同的组会被钉在最前面）
+// 推流节目（置顶；推流组与上游「茂哥TV」组固定排最前）
 const PROMO_LIST = [
     { title: "宣传片", url: "https://.../a.mp4", pic: "https://.../a.jpg",
       group: "我的推流", from: "线路A", remarks: "置顶引流" },
@@ -111,10 +111,15 @@ const SPAM_KEYWORDS = ["广告", "加群", "公众号"];
 | `SOURCE_URLS` | JSON 字符串，覆盖直播源，如 `[{"url":"https://...m3u"}]` |
 | `ENABLE_PROMO` | 设为 `"false"` 关闭推流注入（默认开启） |
 | `FALLBACK_LOGO_BASE` | 自定义台标兜底域名（缺台标的频道按频道名拼台标） |
-| `PROBE_DEAD_LINKS` | 设为 `"true"` 开启补充死链探测（默认关闭；全量测速应在上游 CI 完成） |
-| `PROBE_TIMEOUT_MS` | 单 URL 探测超时毫秒（默认 `5000`） |
-| `PROBE_MAX_URLS` | 最多探测 URL 数（默认 `30`，免费 Worker 子请求上限 50） |
+| `EPG_URL` | 节目单地址（默认 `https://live.fanmingming.cn/e.xml`） |
+| `PROBE_DEAD_LINKS` | 设为 `"false"` 关闭测速筛选（默认开启） |
+| `PROBE_STRICT` | 设为 `"true"` 时，未测到的线路也一并剔除（默认 `false`，保留兜底） |
+| `PROBE_TIMEOUT_MS` | 单 URL 首包探测超时毫秒（默认 `2500`） |
+| `PROBE_MAX_LAG_MS` | 首包耗时上限，超时视为慢源剔除（默认 `2000`） |
+| `PROBE_MAX_URLS` | 单轮最多测速条数（默认 `40`；免费 Worker 子请求上限 50，付费可调高） |
 | `PROBE_CONCURRENCY` | 并发探测数（默认 `10`） |
+| `PROBE_CACHE_TTL_SEC` | 测速结果缓存秒数（默认 `21600`，过期后轮转补测） |
+| `PROBE_CANDIDATES` | 每个上游每个节目的候选线路数（默认 `2`，用于挑选最优） |
 
 ---
 
@@ -144,17 +149,17 @@ wrangler login
 wrangler deploy          # 首次部署会自动创建 KV 命名空间
 ```
 
-**验证部署**：访问 `https://你的worker名.workers.dev/txt`，看到以 `茂哥TV,#genre#` 开头、随后是央视/卫视分组的频道列表即成功；把该 URL 填入 TVBox / IPTV 播放器的直播源配置即可（`/m3u` 路径同理）。
+**验证部署**：访问 `https://你的worker名.workers.dev/txt`，看到以 `茂哥TV,#genre#` 开头、随后是上游分组（央视频道 / 卫视频道…）的频道列表即成功；`/m3u` 会额外带上每条的 `tvg-logo`、`tvg-id` 与节目单地址。把该 URL 填入 TVBox / IPTV 播放器的直播源配置即可。
 
 ---
 
 ## ⚠️ 注意事项
 
-1. **KV 绑定**：变量名必须为 `KV`；不绑定也能跑，只是每次请求都回源抓取。
+1. **KV 绑定**：变量名必须为 `KV`；不绑定也能跑，只是每次请求都回源抓取、且测速缓存不持久化。
 2. **免费额度**：Workers 每天 10 万次请求；KV 每天 10 万次读 / 1,000 次写（缓存命中只读 KV）。
-3. **超时**：单源抓取超时 15 秒，单源失败只打日志、不影响其他源。
-4. **多线路与自动换源**：JSON 详情按 `线路1$URL1#线路2$URL2` 输出；M3U/TXT 输出相邻的同名频道条目。播放列表没有强制“失败自动换源”的通用指令，是否自动切换由 TVBox / 播放器自身决定，因此上游 CI 会把已验证、最快的线路排在第一。
-5. **Worker 探测边界**：免费 Worker 子请求有限，`PROBE_MAX_URLS` 不是全量测速；HTTP 可达也不代表一定能解码出图，首源视频解码校验应在上游 CI 用 ffprobe 完成。
+3. **超时**：单源抓取超时 15 秒，单源失败只打日志、不影响其他源；全部源失败时沿用上一版缓存。
+4. **单条输出**：M3U / TXT 每个节目只输出最优一条线路；JSON 详情保留最多 3 条备用线路（`线路1$URL1#线路2$URL2`）。测速结果会缓存在 KV 并轮转补测，因此前几轮可能仍有未测线路作为兜底。
+5. **Worker 探测边界**：免费 Worker 子请求有限，`PROBE_MAX_URLS` 不是全量测速；HTTP 可达也不代表一定能解码出图，首源视频解码校验应在上游 CI 用 ffprobe 完成。需要全量严格测速时可提高该值或改用付费计划。
 6. **推流合规**：`PROMO_LIST` 内容请确保版权合规。
 
 ---
