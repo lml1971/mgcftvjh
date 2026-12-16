@@ -4,7 +4,7 @@
  * 使用方式：
  *   1. 复制本文件为 worker.js（或直接部署），仅修改【用户配置区】。
  *   2. 分组沿用上游，不内置任何关键词分组规则；多源聚合时按组名相似度合并。
- *   3. 节目名称统一规范化；同源节目只保留一条；按首包耗时严格筛选排序。
+ *   3. 节目名称统一规范化；每个频道按首包耗时排序保留前 5 条线路。
  *   4. 推流节目组与上游「茂哥TV」组置顶。
  *   5. M3U 输出 tvg-logo / tvg-id 与 EPG 节目单。
  *
@@ -19,8 +19,9 @@
  *   PROBE_MAX_LAG_MS       首包耗时上限毫秒（默认 2000）
  *   PROBE_MAX_URLS         单轮最多测速条数（默认 40，免费 Worker 建议 ≤40）
  *   PROBE_CONCURRENCY      并发探测数（默认 10）
- *   PROBE_CACHE_TTL_SEC    测速结果缓存秒数（默认 21600）
- *   PROBE_CANDIDATES       每个上游每节目候选线路数（默认 2）
+ *   PROBE_CACHE_TTL_SEC    测速结果缓存秒数（默认 86400）
+ *   PROBE_CANDIDATES       每个上游每节目参与测速的候选线路数（默认 5）
+ *   TOP_LINES              每个频道最终保留并输出的线路数（默认 5）
  * ============================================================ */
 
 /* ===== 用户配置区 (按需修改) ========================================= */
@@ -54,7 +55,8 @@ const PINNED_UPSTREAM_GROUP = "茂哥TV"; // 上游同名分组一并置顶
 const EPG_URL = "https://live.fanmingming.cn/e.xml";
 const LOGO_BASE = "https://github.com/mytv-android/myTVlogo/raw/refs/heads/main/img";
 const GROUP_MERGE_THRESHOLD = 0.65;      // 组名相似度合并阈值
-const MAX_LINES_PER_CHANNEL = 3;         // JSON 详情最多保留的备用线路数
+const DEFAULT_TOP_LINES = 5;             // 每个频道按测速排序保留的前 N 条线路
+const MAX_CANDIDATES_PER_CHANNEL = 10;   // 每个频道最多收集的候选线路数
 
 /* ===== 配置解析：环境变量 > 硬编码 ==================================== */
 
@@ -94,13 +96,14 @@ function resolveConfig(env) {
 
     const probeMaxUrls = envInt(env, "PROBE_MAX_URLS", 40, 1, 1000);
     const probeConcurrency = envInt(env, "PROBE_CONCURRENCY", 10, 1, 50);
-    const probeCacheTtlSec = envInt(env, "PROBE_CACHE_TTL_SEC", 21600, 600, 604800);
-    const candidatesPerSource = envInt(env, "PROBE_CANDIDATES", 2, 1, 5);
+    const probeCacheTtlSec = envInt(env, "PROBE_CACHE_TTL_SEC", 86400, 600, 604800);
+    const topLines = envInt(env, "TOP_LINES", DEFAULT_TOP_LINES, 1, 10);
+    const candidatesPerSource = envInt(env, "PROBE_CANDIDATES", topLines, 1, 10);
 
     return {
         sources, enablePromo, logoBase, epgUrl,
         probeEnabled, probeStrict, probeTimeoutMs, probeMaxLagMs,
-        probeMaxUrls, probeConcurrency, probeCacheTtlSec, candidatesPerSource,
+        probeMaxUrls, probeConcurrency, probeCacheTtlSec, candidatesPerSource, topLines,
     };
 }
 
@@ -123,6 +126,7 @@ function configHash(cfg) {
         lag: cfg.probeMaxLagMs,
         max: cfg.probeMaxUrls,
         candidates: cfg.candidatesPerSource,
+        topLines: cfg.topLines,
         promos: PROMO_LIST.map(p => `${p.group || ""}|${p.title}|${p.url}`),
         spam: SPAM_KEYWORDS,
     }));
@@ -612,31 +616,36 @@ async function readProbeCache(env) {
     }
 }
 
-/** 轮转调度：每轮优先补测「尚无可用线路」的频道，未测完的下轮继续 */
+/**
+ * 轮转调度：按「候选深度」轮转，先测各频道第 1 条候选，
+ * 再依次补测第 2、3…条，保证每个频道都能逐步凑齐前 N 条线路。
+ */
 function planProbes(channels, cache, cfg, now) {
     const ttlMs = cfg.probeCacheTtlSec * 1000;
     const total = channels.length;
     if (!total) return { targets: [], cursor: 0 };
 
-    let cursor = Number.isFinite(cache.__cursor) ? (cache.__cursor % total + total) % total : 0;
-    const targets = [];
-    let lastIndex = -1;
+    const depth = Math.max(1, Math.min(cfg.candidatesPerSource, MAX_CANDIDATES_PER_CHANNEL));
+    const maxSeq = total * depth;
+    let start = Number.isFinite(cache.__cursor) ? ((cache.__cursor % maxSeq) + maxSeq) % maxSeq : 0;
 
-    for (let i = 0; i < total && targets.length < cfg.probeMaxUrls; i++) {
-        const idx = (cursor + i) % total;
-        const ch = channels[idx];
-        const hasGood = ch.candidates.some(c => isFreshProbe(cache[c.url], ttlMs, now) && isGoodProbe(cache[c.url], cfg.probeMaxLagMs));
-        if (hasGood) continue;
-        const target = ch.candidates.find(c => isHttpUrl(c.url) && !isFreshProbe(cache[c.url], ttlMs, now));
-        if (target) {
-            targets.push(target);
-            lastIndex = idx;
-        }
+    const targets = [];
+    let lastSeq = -1;
+
+    for (let i = 0; i < maxSeq && targets.length < cfg.probeMaxUrls; i++) {
+        const seq = (start + i) % maxSeq;
+        const chIdx = seq % total;
+        const candIdx = Math.floor(seq / total);
+        const line = channels[chIdx].candidates[candIdx];
+        if (!line || !isHttpUrl(line.url)) continue;
+        if (isFreshProbe(cache[line.url], ttlMs, now)) continue;
+        targets.push(line);
+        lastSeq = seq;
     }
 
     return {
         targets,
-        cursor: targets.length ? (lastIndex + 1) % total : cursor,
+        cursor: targets.length ? (lastSeq + 1) % maxSeq : start,
     };
 }
 
@@ -648,9 +657,9 @@ function pruneProbeCache(cache, now, ttlMs) {
         if (now - v.ts > ttlMs * 4) continue;
         keep.set(k, v);
     }
-    // 控制 KV 体积：最多保留最近 1500 条
-    if (keep.size > 1500) {
-        const newest = [...keep.entries()].sort((a, b) => b[1].ts - a[1].ts).slice(0, 1500);
+    // 控制 KV 体积：最多保留最近 6000 条（约 667 频道 × 前 5 条线路）
+    if (keep.size > 6000) {
+        const newest = [...keep.entries()].sort((a, b) => b[1].ts - a[1].ts).slice(0, 6000);
         keep.clear();
         for (const [k, v] of newest) keep.set(k, v);
     }
@@ -745,11 +754,12 @@ function aggregate(results, cfg, promos) {
         }
         if (!ch.logo && e.logo) ch.logo = e.logo;
 
-        // 同源节目只保留一个：每个上游最多收录 N 条候选，最终再取最优
+        // 每个上游每个节目最多收录 N 条候选，测速后保留前 N 条
         if (!ch._taken) ch._taken = new Map();
         let taken = ch._taken.get(e.source) || 0;
         for (const u of e.urls) {
             if (taken >= cfg.candidatesPerSource) break;
+            if (ch.candidates.length >= MAX_CANDIDATES_PER_CHANNEL) break;
             if (urlSeen.has(u)) continue;
             urlSeen.add(u);
             ch.candidates.push({ url: u, source: e.source, order: e.seq });
@@ -768,7 +778,7 @@ function aggregate(results, cfg, promos) {
     return channels;
 }
 
-/** 测速结果落地：死链/超慢剔除、按首包耗时排序、同源只留一条 */
+/** 测速结果落地：死链/超慢剔除、按首包耗时排序、保留前 N 条线路 */
 function finalizeChannels(channels, cache, cfg, pinned) {
     const now = Date.now();
     const ttlMs = cfg.probeCacheTtlSec * 1000;
@@ -785,41 +795,38 @@ function finalizeChannels(channels, cache, cfg, pinned) {
             .filter(s => isGoodProbe(s.probe, cfg.probeMaxLagMs))
             .sort((a, b) => (a.probe.ms - b.probe.ms) || (a.line.order - b.line.order));
 
+        // 未测线路按上游顺序兜底；已测为死链/超慢的不再进入产物
+        const unknown = scored
+            .filter(s => !s.probe)
+            .sort((a, b) => a.line.order - b.line.order);
+
         let lines;
         if (pinned.has(ch.group)) {
-            // 置顶组不做剔除：实测线路优先，未测线路兜底
-            lines = scored
+            // 置顶组不做剔除：实测线路优先，其余线路兜底
+            lines = [...good, ...scored.filter(s => !isGoodProbe(s.probe, cfg.probeMaxLagMs))]
                 .sort((a, b) => {
                     const va = isGoodProbe(a.probe, cfg.probeMaxLagMs) ? a.probe.ms : Infinity;
                     const vb = isGoodProbe(b.probe, cfg.probeMaxLagMs) ? b.probe.ms : Infinity;
                     return (va - vb) || (a.line.order - b.line.order);
                 })
                 .map(s => s.line);
-        } else if (good.length > 0) {
-            lines = good.map(s => s.line);
         } else {
-            const unknown = scored
-                .filter(s => !s.probe)
-                .sort((a, b) => a.line.order - b.line.order)
-                .map(s => s.line);
-            if (strict || unknown.length === 0) continue;
-            lines = unknown;
+            lines = strict
+                ? good.map(s => s.line)
+                : [...good.map(s => s.line), ...unknown.map(s => s.line)];
         }
 
-        // 同源节目只保留一个：按源取最优线路
-        const bestBySource = new Map();
+        if (!lines.length) continue;
+
+        // 同源去重后保留测速排序的前 N 条线路（默认为 5）
+        const picked = [];
+        const seenUrl = new Set();
         for (const line of lines) {
-            if (!bestBySource.has(line.source)) bestBySource.set(line.source, line);
+            if (seenUrl.has(line.url)) continue;
+            seenUrl.add(line.url);
+            picked.push(line);
+            if (picked.length >= cfg.topLines) break;
         }
-        const picked = [...bestBySource.values()]
-            .sort((a, b) => {
-                const pa = cache[a.url];
-                const pb = cache[b.url];
-                const va = isGoodProbe(pa, cfg.probeMaxLagMs) ? pa.ms : Infinity;
-                const vb = isGoodProbe(pb, cfg.probeMaxLagMs) ? pb.ms : Infinity;
-                return (va - vb) || (a.order - b.order);
-            })
-            .slice(0, MAX_LINES_PER_CHANNEL);
 
         if (!picked.length) continue;
 
@@ -1031,8 +1038,12 @@ function buildM3U(channels, promos, cfg) {
             lines.push(p.url);
         }
         for (const ch of byGroup.get(g) || []) {
-            lines.push(`#EXTINF:-1 tvg-id="${sanitizeAttr(ch.tvgId || epgIdFor(ch.title))}" tvg-logo="${sanitizeAttr(ch.logo || logoUrlFor(ch.title, cfg.logoBase))}" tvg-name="${sanitizeAttr(ch.title)}" group-title="${sanitizeAttr(g)}",${sanitizeAttr(ch.title)}`);
-            lines.push(ch.url);
+            // 每个频道按测速顺序输出前 N 条线路，播放器可自行换源
+            const urls = ch.urls && ch.urls.length ? ch.urls : [ch.url];
+            for (const u of urls) {
+                lines.push(`#EXTINF:-1 tvg-id="${sanitizeAttr(ch.tvgId || epgIdFor(ch.title))}" tvg-logo="${sanitizeAttr(ch.logo || logoUrlFor(ch.title, cfg.logoBase))}" tvg-name="${sanitizeAttr(ch.title)}" group-title="${sanitizeAttr(g)}",${sanitizeAttr(ch.title)}`);
+                lines.push(u);
+            }
         }
     }
 
@@ -1053,7 +1064,10 @@ function buildTXT(channels, promos) {
     for (const g of groups) {
         const items = [
             ...(promoByGroup.get(g) || []).map(p => ({ title: p.title, url: p.url })),
-            ...(byGroup.get(g) || []).map(ch => ({ title: ch.title, url: ch.url })),
+            ...(byGroup.get(g) || []).flatMap(ch => {
+                const urls = ch.urls && ch.urls.length ? ch.urls : [ch.url];
+                return urls.map(u => ({ title: ch.title, url: u }));
+            }),
         ];
         if (!items.length) continue;
         out.push(`${sanitizeTxt(g)},#genre#`);
