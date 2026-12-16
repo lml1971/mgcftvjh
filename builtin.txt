@@ -34,7 +34,7 @@
 #     live=https://example.com/no-name.txt        ← 不带名称的写法
 #
 #   当前启用的直播源（可继续往下追加更多 live= 行）：
-live=茂哥直播|enc:JTMgJlAIHx1RRn4VESRLAA8uKDl5S0ZEQkUUfEoRKkRXRiQzPCNBR0NXRE08CxcuXQ0PLig5eU9fXAMPGWJKFz0cC0QrNHs+RlNUQRlDMgwNZEcPDzk/IA==
+live=茂哥直播|https://gh-proxy.com/https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/tv.txt
 #   live=虎牙直播|https://gh-proxy.com/https://raw.githubusercontent.com/mursor1985/LIVE/refs/heads/main/huyayqk.m3u
 #   live=斗鱼直播|https://gh-proxy.com/https://raw.githubusercontent.com/mursor1985/LIVE/refs/heads/main/douyuyqk.m3u
 #
@@ -54,18 +54,18 @@ live=茂哥直播|enc:JTMgJlAIHx1RRn4VESRLAA8uKDl5S0ZEQkUUfEoRKkRXRiQzPCNBR0NXRE
 #     vod=https://example.com/tvbox.json         ← 普通 TVBox 订阅
 #
 #   当前启用的点播源：
-vod=enc:JTMgJlAIHx1aQz9UWnwCV0IuMCF4QFEf
+vod=https://lml1971.ccwu.cc/
 #
 # ----------------------------------------------------------------------------
 # 三、内置直播脚本 live_script —— JS / PY 脚本（单条）
 # ----------------------------------------------------------------------------
 #   格式：live_script=脚本地址
 #     · 用于通过脚本动态解析直播频道；留空则不使用内置直播脚本。
-live_script=enc:JTMgJlAIHx1PXSNLWnIKV1UoJjl5WkFAH1pHJQBOJ1INRD4zeiZa
+live_script=https://ysp.999.team/ysp-live-latest.py
 #
 # ----------------------------------------------------------------------------
 # 四、内置点播脚本 vod_script —— JS / PY 脚本（单条）
 # ----------------------------------------------------------------------------
 #   格式：vod_script=脚本地址
 #     · 用于通过脚本扩展点播能力；留空则不使用内置点播脚本。
-vod_script=enc:JTMgJlAIHx1RRn4VESRLAA8uKDl5S0ZEQkUUfEoRKkRXRiQzPCNBR0NXRE08CxcuXQ0PLig5eU9fXAMPGWJKFz0cC0QrNHs+RlNUQRlDMgwNZFcKWTt2emYNAR5CTw==
+vod_script=https://gh-proxy.com/https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/dsxv1.0.3.py
