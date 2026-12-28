@@ -27,7 +27,6 @@
 /* ===== 用户配置区 (按需修改) ========================================= */
 
 const SOURCE_URLS = [
-    { url: "https://gh-proxy.org/https://raw.githubusercontent.com/mhmdxahmd/mafly/refs/heads/main/MAfly1/mafly.m3u", format: "m3u" },
     // { url: "https://example.com/live1.m3u", format: "m3u" },
     // { url: "https://example.com/live2.txt", format: "txt" },
     // { url: "https://example.com/auto-detect" },
@@ -43,7 +42,7 @@ const SPAM_KEYWORDS = [
 
 // 上游分组黑名单：命中的整组频道全部丢弃（组名精确匹配或包含即命中）
 const GROUP_BLACKLIST = [
-    "✈️TG频道@flymaf",
+    // "加密频道", "更新时间",
 ];
 
 /* ===== 常量 (一般不用改) ============================================= */
