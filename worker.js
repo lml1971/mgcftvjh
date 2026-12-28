@@ -16,6 +16,7 @@
 
 const SOURCE_URLS = [
     { url: "https://raw.githubusercontent.com/lml1971/tv/refs/heads/main/tv.m3u", format: "m3u" },
+    { url: "https://gh-proxy.org/https://raw.githubusercontent.com/mhmdxahmd/mafly/refs/heads/main/MAfly1/mafly.m3u", format: "m3u" },
     // { url: "https://example.com/live2.txt", format: "txt" },
 ];
 
@@ -25,6 +26,11 @@ const PROMO_LIST = [
 
 const SPAM_KEYWORDS = [
     // "广告", "加群", "公众号", "更新时间",
+];
+
+// 上游分组黑名单：命中的整组频道全部丢弃（组名精确匹配或包含即命中）
+const GROUP_BLACKLIST = [
+    "✈️TG频道@flymaf",
 ];
 
 /* ===== 常量 (一般不用改) ============================================= */
@@ -116,6 +122,7 @@ function configHash(cfg) {
         topLines: cfg.topLines,
         promos: PROMO_LIST.map(p => `${p.group || ""}|${p.title}|${p.url}`),
         spam: SPAM_KEYWORDS,
+        blockedGroups: GROUP_BLACKLIST,
     }));
 }
 
@@ -149,6 +156,16 @@ function normalizeSource(src) {
 
 function isSpam(text) {
     return !!text && SPAM_KEYWORDS.some(kw => text.includes(kw));
+}
+
+/** 命中上游分组黑名单（组名精确匹配或包含黑名单条目） */
+function isBlockedGroup(group) {
+    const g = cleanGroup(group);
+    if (!g) return false;
+    return GROUP_BLACKLIST.some(b => {
+        const key = cleanGroup(b);
+        return !!key && (g === key || g.includes(key));
+    });
 }
 
 function extractAttr(line, key) {
@@ -696,7 +713,7 @@ function aggregate(results, cfg, promos) {
             if (!title) continue;
 
             const group = cleanGroup(raw.group) || "默认频道";
-            if (isSpam(group) || isSpam(title)) continue;
+            if (isSpam(group) || isSpam(title) || isBlockedGroup(group)) continue;
 
             const urls = (raw.urls && raw.urls.length ? raw.urls : [raw.url])
                 .map(u => String(u || "").trim())
